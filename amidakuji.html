@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>あみだくじ 自動生成</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+  background: #13121f;
+  color: #e8e4ff;
+  min-height: 100vh;
+}
+
+.header {
+  background: linear-gradient(135deg, #1e1b4b 0%, #2d2a5e 100%);
+  padding: 16px 24px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  box-shadow: 0 3px 16px rgba(0,0,0,0.5);
+}
+.header h1 { font-size: 1.35rem; letter-spacing: 0.06em; }
+.header p  { font-size: 0.8rem; opacity: 0.55; }
+
+.layout {
+  display: flex;
+  gap: 18px;
+  padding: 18px;
+  max-width: 1100px;
+  margin: 0 auto;
+  flex-wrap: wrap;
+}
+
+/* ── Settings panel ─────────────────────────────────────── */
+.settings {
+  width: 220px;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card {
+  background: #1d1c30;
+  border-radius: 10px;
+  padding: 14px;
+  border: 1px solid rgba(255,255,255,0.07);
+}
+.card h2 {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: #9a8fd0;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  text-transform: uppercase;
+}
+
+.count-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.count-row span {
+  flex: 1;
+  font-size: 1.25rem;
+  text-align: center;
+  font-weight: bold;
+}
+
+.btn-sm {
+  width: 32px; height: 32px;
+  border: 1px solid rgba(255,255,255,0.18);
+  background: rgba(255,255,255,0.05);
+  color: #e8e4ff;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 1.1rem;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s;
+  flex-shrink: 0;
+}
+.btn-sm:hover:not(:disabled) { background: rgba(255,255,255,0.13); }
+.btn-sm:disabled { opacity: 0.28; cursor: not-allowed; }
+
+.input-rows { display: flex; flex-direction: column; gap: 6px; }
+.input-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.color-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.input-row input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.13);
+  border-radius: 5px;
+  padding: 5px 8px;
+  color: #e8e4ff;
+  font-size: 0.82rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.input-row input:focus {
+  border-color: rgba(138,107,255,0.6);
+  background: rgba(138,107,255,0.08);
+}
+
+/* ── Main area ──────────────────────────────────────────── */
+.main-area {
+  flex: 1;
+  min-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+
+.btn-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn {
+  padding: 9px 22px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-family: inherit;
+  font-weight: 600;
+  transition: transform 0.12s, box-shadow 0.12s, opacity 0.15s;
+  letter-spacing: 0.03em;
+}
+.btn-primary {
+  background: linear-gradient(135deg, #7c3aed, #5b21b6);
+  color: white;
+  box-shadow: 0 2px 10px rgba(124,58,237,0.35);
+}
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 16px rgba(124,58,237,0.55);
+}
+.btn-go {
+  background: linear-gradient(135deg, #059669, #047857);
+  color: white;
+  box-shadow: 0 2px 10px rgba(5,150,105,0.35);
+}
+.btn-go:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 16px rgba(5,150,105,0.55);
+}
+.btn-ghost {
+  background: rgba(255,255,255,0.06);
+  color: rgba(255,255,255,0.65);
+  border: 1px solid rgba(255,255,255,0.11);
+}
+.btn-ghost:hover:not(:disabled) { background: rgba(255,255,255,0.11); }
+.btn:disabled { opacity: 0.38; cursor: not-allowed; }
+
+.canvas-wrap {
+  overflow-x: auto;
+  width: 100%;
+  text-align: center;
+}
+canvas {
+  display: inline-block;
+  border-radius: 12px;
+  background: #13121f;
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: rgba(255,255,255,0.32);
+  text-align: center;
+  min-height: 1.4em;
+}
+
+/* ── Results grid ───────────────────────────────────────── */
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.result-card {
+  background: #1d1c30;
+  border-radius: 8px;
+  padding: 10px 12px;
+  text-align: center;
+  border: 2px solid transparent;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.35s, transform 0.35s;
+}
+.result-card.show { opacity: 1; transform: translateY(0); }
+.result-name  { font-size: 0.76rem; opacity: 0.6; margin-bottom: 5px; }
+.result-prize { font-size: 1rem; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>あみだくじ 自動生成</h1>
+  <p>ランダムなあみだくじを自動で生成します</p>
+</div>
+
+<div class="layout">
+  <!-- Settings panel -->
+  <div class="settings">
+    <div class="card">
+      <h2>人数</h2>
+      <div class="count-row">
+        <button class="btn-sm" id="btnMinus" onclick="adjustCount(-1)">−</button>
+        <span id="countDisplay">4</span>
+        <button class="btn-sm" id="btnPlus"  onclick="adjustCount(1)">＋</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>参加者名（上）</h2>
+      <div class="input-rows" id="nameInputs"></div>
+    </div>
+
+    <div class="card">
+      <h2>結果・当たり（下）</h2>
+      <div class="input-rows" id="prizeInputs"></div>
+    </div>
+  </div>
+
+  <!-- Canvas + controls -->
+  <div class="main-area">
+    <div class="btn-bar">
+      <button class="btn btn-primary" onclick="generate()">🎲 生成</button>
+      <button class="btn btn-go"    id="btnStart" onclick="startAnimation()" disabled>▶ スタート</button>
+      <button class="btn btn-ghost" onclick="resetAll()">リセット</button>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <div class="hint" id="hint">「生成」ボタンであみだくじを作成してください</div>
+
+    <div class="results-grid" id="resultsGrid" style="display:none"></div>
+  </div>
+</div>
+
+<script>
+// ── Constants ─────────────────────────────────────────────
+const COLORS = [
+  '#f87171', '#60a5fa', '#34d399', '#fbbf24',
+  '#a78bfa', '#f472b6', '#38bdf8', '#fb923c',
+];
+const LANE_W      = 80;
+const LEVELS      = 12;
+const LABEL_H     = 54;
+const LEVEL_H     = 36;
+const PAD_X       = 40;
+const LINE_THICK  = 2.5;
+const RUNG_THICK  = 2.5;
+const PATH_THICK  = 4;
+const ANIM_DUR    = 2400; // ms
+
+// ── State ─────────────────────────────────────────────────
+let numPeople = 4;
+let names  = ['Aさん', 'Bさん', 'Cさん', 'Dさん'];
+let prizes = ['1等', '2等', '3等', '4等'];
+let rungs  = [];   // [{level, col}]  col↔col+1
+let paths  = [];   // [{points:[{x,y}], endCol}]
+let results = [];  // results[i] = bottom-column reached by participant i
+let generated = false;
+let animating  = false;
+let animReqId  = null;
+
+const canvas = document.getElementById('canvas');
+const ctx    = canvas.getContext('2d');
+
+// ── Layout helpers ─────────────────────────────────────────
+function cw()       { return PAD_X * 2 + (numPeople - 1) * LANE_W; }
+function ch()       { return LABEL_H * 2 + LEVELS * LEVEL_H; }
+function colX(c)    { return PAD_X + c * LANE_W; }
+function lineTop()  { return LABEL_H; }
+function lineBot()  { return LABEL_H + LEVELS * LEVEL_H; }
+function rungY(l)   { return lineTop() + l * LEVEL_H + LEVEL_H / 2; }
+
+// ── Rounding helper ────────────────────────────────────────
+function rrect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x+r, y);
+  c.lineTo(x+w-r, y); c.arcTo(x+w, y,   x+w, y+r,   r);
+  c.lineTo(x+w, y+h-r); c.arcTo(x+w, y+h, x+w-r, y+h, r);
+  c.lineTo(x+r, y+h); c.arcTo(x, y+h, x, y+h-r, r);
+  c.lineTo(x, y+r); c.arcTo(x, y, x+r, y, r);
+  c.closePath();
+}
+
+// ── Sync inputs ────────────────────────────────────────────
+function syncInputs() {
+  const nameDiv  = document.getElementById('nameInputs');
+  const prizeDiv = document.getElementById('prizeInputs');
+  nameDiv.innerHTML  = '';
+  prizeDiv.innerHTML = '';
+
+  for (let i = 0; i < numPeople; i++) {
+    // Name
+    const nr = document.createElement('div');
+    nr.className = 'input-row';
+    nr.innerHTML = `<div class="color-dot" style="background:${COLORS[i]}"></div>
+      <input type="text" value="${esc(names[i])}" placeholder="参加者${i+1}"
+        data-idx="${i}" data-type="name">`;
+    nameDiv.appendChild(nr);
+
+    // Prize
+    const pr = document.createElement('div');
+    pr.className = 'input-row';
+    pr.innerHTML = `<div class="color-dot" style="background:rgba(255,255,255,0.18)"></div>
+      <input type="text" value="${esc(prizes[i])}" placeholder="${i+1}等"
+        data-idx="${i}" data-type="prize">`;
+    prizeDiv.appendChild(pr);
+  }
+
+  nameDiv.querySelectorAll('input').forEach(el => el.addEventListener('input', onLabelInput));
+  prizeDiv.querySelectorAll('input').forEach(el => el.addEventListener('input', onLabelInput));
+
+  document.getElementById('countDisplay').textContent = numPeople;
+  document.getElementById('btnMinus').disabled = numPeople <= 2;
+  document.getElementById('btnPlus').disabled  = numPeople >= 8;
+}
+
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/"/g,'&quot;'); }
+
+function onLabelInput(e) {
+  const i = +e.target.dataset.idx;
+  if (e.target.dataset.type === 'name') {
+    names[i] = e.target.value;
+  } else {
+    prizes[i] = e.target.value;
+  }
+  if (generated) redraw(animating ? null : 0);
+}
+
+// ── Count adjustment ────────────────────────────────────────
+function adjustCount(d) {
+  const next = numPeople + d;
+  if (next < 2 || next > 8) return;
+  if (d > 0) {
+    const ch = String.fromCharCode(64 + next);
+    names.push(ch + 'さん');
+    prizes.push(next + '等');
+  } else {
+    names.pop();
+    prizes.pop();
+  }
+  numPeople = next;
+  resetState();
+  resizeCanvas();
+  syncInputs();
+  drawBase();
+}
+
+// ── Canvas resize ──────────────────────────────────────────
+function resizeCanvas() {
+  canvas.width  = cw();
+  canvas.height = ch();
+}
+
+// ── Rung generation ────────────────────────────────────────
+function generateRungs() {
+  rungs = [];
+  for (let l = 0; l < LEVELS; l++) {
+    const used = new Set();
+    for (let c = 0; c < numPeople - 1; c++) {
+      if (!used.has(c) && !used.has(c + 1) && Math.random() < 0.42) {
+        rungs.push({ level: l, col: c });
+        used.add(c); used.add(c + 1);
+      }
+    }
+  }
+}
+
+// ── Path tracing ───────────────────────────────────────────
+function computePaths() {
+  paths = [];
+  for (let start = 0; start < numPeople; start++) {
+    let col = start;
+    const pts = [{ x: colX(col), y: lineTop() }];
+
+    for (let l = 0; l < LEVELS; l++) {
+      const y  = rungY(l);
+      const rR = rungs.find(r => r.level === l && r.col === col);
+      const rL = rungs.find(r => r.level === l && r.col === col - 1);
+      if (rR) {
+        pts.push({ x: colX(col), y });
+        col++;
+        pts.push({ x: colX(col), y });
+      } else if (rL) {
+        pts.push({ x: colX(col), y });
+        col--;
+        pts.push({ x: colX(col), y });
+      }
+    }
+
+    pts.push({ x: colX(col), y: lineBot() });
+    paths.push({ points: pts, endCol: col });
+  }
+  results = paths.map(p => p.endCol);
+}
+
+// ── Path length helpers ────────────────────────────────────
+function pathLen(pts) {
+  let len = 0;
+  for (let i = 1; i < pts.length; i++)
+    len += Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
+  return len;
+}
+
+function drawPartialPath(pts, progress, color) {
+  if (pts.length < 2) return;
+  const total  = pathLen(pts);
+  const target = progress * total;
+  let cum = 0;
+
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth   = PATH_THICK;
+  ctx.lineCap     = 'round';
+  ctx.lineJoin    = 'round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur  = 9;
+
+  for (let i = 1; i < pts.length; i++) {
+    const seg = Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
+    if (cum + seg <= target) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+      cum += seg;
+    } else {
+      const t = (target - cum) / seg;
+      ctx.lineTo(
+        pts[i-1].x + t * (pts[i].x - pts[i-1].x),
+        pts[i-1].y + t * (pts[i].y - pts[i-1].y)
+      );
+      break;
+    }
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
+
+function tipPoint(pts, progress) {
+  const total  = pathLen(pts);
+  const target = progress * total;
+  let cum = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const seg = Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
+    if (cum + seg >= target) {
+      const t = (target - cum) / seg;
+      return {
+        x: pts[i-1].x + t * (pts[i].x - pts[i-1].x),
+        y: pts[i-1].y + t * (pts[i].y - pts[i-1].y),
+      };
+    }
+    cum += seg;
+  }
+  return pts[pts.length - 1];
+}
+
+// ── Drawing ────────────────────────────────────────────────
+function drawBase() {
+  ctx.clearRect(0, 0, cw(), ch());
+  ctx.fillStyle = '#13121f';
+  ctx.fillRect(0, 0, cw(), ch());
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+  ctx.lineWidth   = LINE_THICK;
+  ctx.lineCap     = 'square';
+  for (let i = 0; i < numPeople; i++) {
+    ctx.beginPath();
+    ctx.moveTo(colX(i), lineTop());
+    ctx.lineTo(colX(i), lineBot());
+    ctx.stroke();
+  }
+  drawLabels(false);
+}
+
+function redraw(pathProgress) {
+  ctx.clearRect(0, 0, cw(), ch());
+  ctx.fillStyle = '#13121f';
+  ctx.fillRect(0, 0, cw(), ch());
+
+  // Vertical lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.lineWidth   = LINE_THICK;
+  ctx.lineCap     = 'square';
+  for (let i = 0; i < numPeople; i++) {
+    ctx.beginPath();
+    ctx.moveTo(colX(i), lineTop());
+    ctx.lineTo(colX(i), lineBot());
+    ctx.stroke();
+  }
+
+  // Rungs
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.lineWidth   = RUNG_THICK;
+  ctx.lineCap     = 'round';
+  for (const r of rungs) {
+    ctx.beginPath();
+    ctx.moveTo(colX(r.col),     rungY(r.level));
+    ctx.lineTo(colX(r.col + 1), rungY(r.level));
+    ctx.stroke();
+  }
+
+  // Paths
+  if (pathProgress !== null && pathProgress !== undefined && pathProgress > 0) {
+    for (let i = 0; i < paths.length; i++) {
+      drawPartialPath(paths[i].points, pathProgress, COLORS[i]);
+    }
+    // Moving dots
+    if (pathProgress < 1) {
+      for (let i = 0; i < paths.length; i++) {
+        const pt = tipPoint(paths[i].points, pathProgress);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle   = COLORS[i];
+        ctx.shadowColor = COLORS[i];
+        ctx.shadowBlur  = 14;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+  }
+
+  drawLabels(pathProgress >= 1);
+}
+
+function drawLabels(showResult) {
+  ctx.font         = 'bold 12px sans-serif';
+  ctx.textAlign    = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Top: participant names
+  for (let i = 0; i < numPeople; i++) {
+    const x    = colX(i);
+    const name = names[i] || `参加者${i+1}`;
+    const tw   = Math.max(54, ctx.measureText(name).width + 16);
+    const bx   = x - tw / 2;
+    const by   = 7;
+    const bh   = 34;
+
+    ctx.fillStyle = COLORS[i] + '2e';
+    rrect(ctx, bx, by, tw, bh, 6);
+    ctx.fill();
+    ctx.strokeStyle = COLORS[i];
+    ctx.lineWidth   = 1.5;
+    rrect(ctx, bx, by, tw, bh, 6);
+    ctx.stroke();
+    ctx.fillStyle = COLORS[i];
+    ctx.fillText(name, x, by + bh / 2);
+  }
+
+  // Bottom: prizes (by column position)
+  // When showing results, color the box with the winner's color
+  const winnerOf = {}; // winnerOf[col] = participant index
+  if (showResult) {
+    for (let i = 0; i < numPeople; i++) {
+      winnerOf[results[i]] = i;
+    }
+  }
+
+  for (let j = 0; j < numPeople; j++) {
+    const x     = colX(j);
+    const prize = prizes[j] || `${j + 1}等`;
+    const tw    = Math.max(54, ctx.measureText(prize).width + 16);
+    const bx    = x - tw / 2;
+    const py    = lineBot() + 10;
+    const ph    = 34;
+    const winner = winnerOf[j];
+    const hasWinner = showResult && winner !== undefined;
+    const color = hasWinner ? COLORS[winner] : 'rgba(255,255,255,0.18)';
+
+    ctx.fillStyle = hasWinner ? COLORS[winner] + '2e' : 'rgba(255,255,255,0.04)';
+    rrect(ctx, bx, py, tw, ph, 6);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth   = 1.5;
+    rrect(ctx, bx, py, tw, ph, 6);
+    ctx.stroke();
+    ctx.fillStyle = showResult ? '#fff' : 'rgba(255,255,255,0.28)';
+    ctx.fillText(prize, x, py + ph / 2);
+  }
+}
+
+// ── Actions ────────────────────────────────────────────────
+function generate() {
+  if (animating) return;
+  generateRungs();
+  computePaths();
+  generated = true;
+
+  document.getElementById('btnStart').disabled = false;
+  document.getElementById('resultsGrid').style.display = 'none';
+  document.getElementById('hint').textContent = '「スタート」で結果を表示します';
+  redraw(0);
+}
+
+function startAnimation() {
+  if (!generated || animating) return;
+  animating = true;
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('resultsGrid').style.display = 'none';
+  document.getElementById('hint').textContent = '結果を確認中…';
+
+  const t0 = performance.now();
+
+  function frame(ts) {
+    const raw     = Math.min(1, (ts - t0) / ANIM_DUR);
+    const eased   = raw < 0.5
+      ? 2 * raw * raw
+      : 1 - Math.pow(-2 * raw + 2, 2) / 2; // ease-in-out quad
+
+    redraw(eased);
+
+    if (raw < 1) {
+      animReqId = requestAnimationFrame(frame);
+    } else {
+      animating = false;
+      redraw(1);
+      showResults();
+      document.getElementById('hint').textContent = '結果が出ました！もう一度は「生成」から';
+    }
+  }
+
+  animReqId = requestAnimationFrame(frame);
+}
+
+function showResults() {
+  const grid = document.getElementById('resultsGrid');
+  grid.innerHTML = '';
+  grid.style.display = 'grid';
+
+  for (let i = 0; i < numPeople; i++) {
+    const prizeIdx = results[i];
+    const prize    = prizes[prizeIdx] || `${prizeIdx + 1}等`;
+    const name     = names[i] || `参加者${i + 1}`;
+    const card     = document.createElement('div');
+    card.className = 'result-card';
+    card.style.borderColor = COLORS[i];
+    card.innerHTML = `
+      <div class="result-name" style="color:${COLORS[i]}">${name}</div>
+      <div class="result-prize">${prize}</div>`;
+    grid.appendChild(card);
+    setTimeout(() => card.classList.add('show'), i * 90 + 50);
+  }
+}
+
+function resetState() {
+  if (animReqId) { cancelAnimationFrame(animReqId); animReqId = null; }
+  animating = false;
+  generated = false;
+  rungs     = [];
+  paths     = [];
+  results   = [];
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('resultsGrid').style.display = 'none';
+  document.getElementById('hint').textContent = '「生成」ボタンであみだくじを作成してください';
+}
+
+function resetAll() {
+  resetState();
+  resizeCanvas();
+  drawBase();
+}
+
+// ── Init ───────────────────────────────────────────────────
+resizeCanvas();
+syncInputs();
+drawBase();
+</script>
+</body>
+</html>
